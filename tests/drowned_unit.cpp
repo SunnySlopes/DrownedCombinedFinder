@@ -46,7 +46,8 @@ Hit brute(const Config &cfg,const std::vector<int> &ids,int wx,int wz,int w,int 
                     ++hit.riverVolume;
                     if (!layer)
                         ++hit.riverArea;
-                } else if (cfg.includeCaves && id == dripstone_caves) {
+                } else if (cfg.includeCaves && id == dripstone_caves &&
+                           layerY(cfg, layer) < kCaveDrownedYExclusive) {
                     ++hit.caveVolume;
                 }
             }
@@ -127,7 +128,8 @@ void verifySparseRows() {
                                             expected.riverVolume += scale*scale;
                                             if (!y)
                                                 expected.riverArea += scale*scale;
-                                        } else if (id == dripstone_caves) {
+                                        } else if (id == dripstone_caves &&
+                                                   (-63 + y) < kCaveDrownedYExclusive) {
                                             expected.caveVolume += scale*scale;
                                         }
                                     }
@@ -218,7 +220,9 @@ int main() {
             for (int y = 0; y < layers; ++y)
                 for (int i = 0; i < w*h; ++i) {
                     riverCounts[i] += ids[size_t(y)*w*h+i] == river;
-                    caveCounts[i] += ids[size_t(y)*w*h+i] == dripstone_caves;
+                    // 与 BiomeWindow 一致：Y≥58 的滴水石洞穴不计入溶洞体积。
+                    if ((-63 + y) < kCaveDrownedYExclusive)
+                        caveCounts[i] += ids[size_t(y)*w*h+i] == dripstone_caves;
                 }
             BiomeWindow projected(-130,-6,w,h,riverCounts.data(),caves ? caveCounts.data() : nullptr,1);
             for (const char *mode : {"circle","square","game"}) {
@@ -311,6 +315,29 @@ int main() {
         auto csv = exportText(result);
         check(out["candidates"][0]["scoreNumerator"].is_string(),"精确分数输出");
         check(csv.csv.find("scoreNumerator") != std::string::npos,"导出综合分");
+
+        // Y≥58 的滴水石洞穴不刷溺尸，不得计入 caveVolume；同坐标河流仍计入。
+        {
+            Config high;
+            high.includeCaves = true;
+            high.yMin = 56;
+            high.yMax = 60;
+            high.coverage = "square";
+            high.innerRadius = 0;
+            const int layers = layersOf(high);
+            check(layers == 5, "高层窗口层数");
+            std::vector<int> ids(size_t(1)*1*layers, dripstone_caves);
+            ids[size_t(0)] = river; // Y=56 河流
+            BiomeWindow window(0, 0, 1, 1, layers, ids.data(), 1, high.yMin);
+            auto hit = window.evaluate(high, 0, 0, 58, false);
+            check(hit.riverVolume == 1, "Y=56 河流计入");
+            // Y=57 一层滴水石可刷；58/59/60 三层不计入。
+            check(hit.caveVolume == 1, "仅 Y<58 的溶洞计入体积");
+            auto bruteHit = brute(high, ids, 0, 0, 1, 1, layers, 0, 0, 58);
+            check(bruteHit.caveVolume == hit.caveVolume && bruteHit.riverVolume == hit.riverVolume,
+                  "高层溶洞剔除与暴力对照一致");
+        }
+
         std::cout << "geometry, height, scores, units and exports passed\n";
         return 0;
     } catch (const std::exception &e) {

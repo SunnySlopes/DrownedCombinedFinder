@@ -206,7 +206,8 @@ int64_t pureRiverUpperBound(const Config &cfg) {
     return (best+layers-1)/layers;
 }
 
-BiomeWindow::BiomeWindow(int x, int z, int width, int height, int layers, const int *biomes, int scale)
+BiomeWindow::BiomeWindow(int x, int z, int width, int height, int layers, const int *biomes,
+                         int scale, int yMin)
     : x_(x), z_(z), width_(width), height_(height), layers_(layers), scale_(scale) {
     size_t plane = size_t(width+1)*height;
     river_.resize(plane*layers);
@@ -216,6 +217,8 @@ BiomeWindow::BiomeWindow(int x, int z, int width, int height, int layers, const 
     if (layers > 1)
         caveProjected_.resize(plane);
     for (int y = 0; y < layers; ++y) {
+        // 滴水石洞穴溺尸仅 Y < 58；高层溶洞仍从河流里扣掉（群系不是河），但不计入溶洞体积。
+        const bool countCave = (yMin + y) < kCaveDrownedYExclusive;
         for (int z0 = 0; z0 < height; ++z0) {
             size_t row = size_t(z0)*(width+1);
             for (int x0 = 0; x0 < width; ++x0) {
@@ -223,7 +226,7 @@ BiomeWindow::BiomeWindow(int x, int z, int width, int height, int layers, const 
                 size_t at = size_t(y)*plane + row + x0;
                 river_[at+1] = river_[at] + (id == river);
                 if (layers > 1)
-                    cave_[at+1] = cave_[at] + (id == dripstone_caves);
+                    cave_[at+1] = cave_[at] + (countCave && id == dripstone_caves);
                 // 行前缀的逐层累加：rowSum/rectangle 都按“前缀数组”语义差分，
                 // 逐层相加后差值就是该 x 区间全部层的格数。
                 riverProjected_[row+x0+1] += river_[at+1];

@@ -1015,7 +1015,7 @@ std::shared_ptr<BiomeWindow> sampleWindow(Local &local, int x, int z, int width,
 
     }
 
-    auto result = std::make_shared<BiomeWindow>(x0,z0,w,h,layers,ids,scale);
+    auto result = std::make_shared<BiomeWindow>(x0,z0,w,h,layers,ids,scale,cfg.yMin);
 
     double elapsed = milliseconds(started);
 
@@ -1238,11 +1238,17 @@ std::vector<Hit> coarseTile(Local &local, const Config &cfg, int tx, int tz, int
         std::vector<int> biomes;
     };
 // C6：四分高度档按 cfg.yMin/yMax 自动生成，不再写死 4 档与 {3,4,4,2}。
+    // caveWeights：仅 Y < 58 计入溶洞体积（滴水石洞穴溺尸高度限制）；weights 仍用于从河流扣层。
     const int quartY0 = floorDiv(cfg.yMin,4);
     const int quartCount = floorDiv(cfg.yMax,4)-quartY0+1;
     std::vector<int> weights(size_t(quartCount),0);
-    for (int y = cfg.yMin; y <= cfg.yMax; ++y)
-        ++weights[size_t(floorDiv(y,4)-quartY0)];
+    std::vector<int> caveWeights(size_t(quartCount),0);
+    for (int y = cfg.yMin; y <= cfg.yMax; ++y) {
+        const size_t qi = size_t(floorDiv(y,4)-quartY0);
+        ++weights[qi];
+        if (y < kCaveDrownedYExclusive)
+            ++caveWeights[qi];
+    }
     int columnX = floorDiv(startX,32), columnZ = floorDiv(startZ,32);
     int columnWidth = (w*step+31)/32+1, columnHeight = (h*step+31)/32+1;
     std::vector<CaveColumn> caveColumns(cfg.includeCaves ? size_t(columnWidth)*columnHeight : 0);
@@ -1320,7 +1326,7 @@ std::vector<Hit> coarseTile(Local &local, const Config &cfg, int tx, int tz, int
             for (int y = 0; y < quartCount; ++y) {
                 int candidate = column.biomes[size_t(y)];
                 if (candidate == dripstone_caves) {
-                    caves[index] += weights[y];
+                    caves[index] += caveWeights[y];
                     if (id == river)
                         rivers[index] -= weights[y];
                 } else if (cavesOnly && candidate == river) {

@@ -9,6 +9,8 @@ struct SpawnRules {
     int caveTotal = 610, caveWeight = 95, caveGroup = 4, caveChance = 40;
 };
 constexpr SpawnRules kSpawnRules;
+/** Java：滴水石洞穴（及海洋）溺尸仅在 Y < 58 可刷；河流群系不受此限。 */
+constexpr int kCaveDrownedYExclusive = 58;
 constexpr int kUnreducedCave = kSpawnRules.caveWeight*kSpawnRules.caveGroup*
     kSpawnRules.riverTotal*kSpawnRules.riverChance;
 constexpr int kUnreducedRiver = kSpawnRules.caveTotal*kSpawnRules.caveChance*

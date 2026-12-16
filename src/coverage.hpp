@@ -38,7 +38,9 @@ class BiomeWindow {
     void buildIntegrals();
 
   public:
-    BiomeWindow(int x, int z, int width, int height, int layers, const int *biomes, int scale = 1);
+    /** yMin：第 0 层的世界 Y；用于把 y≥58 的滴水石洞穴从溶洞体积中剔除（不刷溺尸）。 */
+    BiomeWindow(int x, int z, int width, int height, int layers, const int *biomes,
+                int scale = 1, int yMin = -63);
     // 已合并垂直权重的粗筛窗口，只用于投影计分，不能用于最终逐层球壳计分。
     BiomeWindow(int x, int z, int width, int height, const uint16_t *river, const uint16_t *cave, int scale);
     bool hasTargets(int x, int z, int radius) const;
