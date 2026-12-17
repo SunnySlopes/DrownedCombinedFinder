@@ -455,13 +455,28 @@ cfg.warnings.push_back("高度范围超过24格，可能导致搜索变慢，是
         if (cfg.yMin > -58)
 cfg.warnings.push_back("最低高度高于-58，可能不满足低Y农场前提，是否继续？");
     } else {
-// 纯河流只统计 Y=-63 一层（计划 §15）。
-        cfg.yMin = cfg.yMax = -63;
+        // 纯河流：不统计溶洞。
+        // 低 Y 窗口（最高层 < 58）归一成经典单层 Y=-63（空置域溺尸农场，计划 §15）。
+        // 地表窗口保留用户层范围（如 64..191）：若仍强制 -63，挂机 Y 在地表时
+        // 球心够不着采样层，搜索结果恒为 0（AIO「地表农场」预设即为此路径）。
+        if (cfg.yMax < kCaveDrownedYExclusive) {
+            cfg.yMin = cfg.yMax = -63;
+        } else {
+            if (cfg.yMin > cfg.yMax)
+                throw std::invalid_argument("yMin不得大于yMax");
+            if (cfg.yMin < -64 || cfg.yMax > 320)
+                throw std::invalid_argument("层范围须在-64至320内");
+            const int span = cfg.yMax - cfg.yMin + 1;
+            if (span > 320)
+                throw std::invalid_argument("层范围过大");
+            if (span > 24)
+                cfg.warnings.push_back("高度范围超过24格，可能导致搜索变慢，是否继续？");
+        }
     }
     // 挂机 Y：默认 = yMin + 23（球壳平台内、给最低层留一格余量，与 B 一致）；
     // --optimize-player-y 仍走平台解析解（所有层都在 ±24 内，总分与 Y 无关）。
     if (cfg.optimizePlayerY) {
-        cfg.playerY = cfg.includeCaves ? wcore::platform::playerY(cfg.yMin, cfg.yMax) : -63;
+        cfg.playerY = wcore::platform::playerY(cfg.yMin, cfg.yMax);
         cfg.playerYDerived = false;
     } else if (cfg.playerY == kPlayerYAuto) {
         cfg.playerY = cfg.yMin + 23;
@@ -469,10 +484,13 @@ cfg.warnings.push_back("最低高度高于-58，可能不满足低Y农场前提�
     }
     if (cfg.playerY < -64 || cfg.playerY > 320)
         throw std::invalid_argument("挂机Y须在-64至320内");
-    if (cfg.includeCaves && !wcore::platform::onPlatform(cfg.yMin, cfg.yMax, cfg.playerY))
-        cfg.warnings.push_back("固定挂机Y不在层范围±24内，部分层可能不计入刷怪球；可改用--optimize-player-y");
-    if (!cfg.includeCaves && std::abs(cfg.playerY + 63) > 24)
-        cfg.warnings.push_back("固定挂机Y距Y=-63超过24格，纯河流层可能不在刷怪球内");
+    if (!wcore::platform::onPlatform(cfg.yMin, cfg.yMax, cfg.playerY)) {
+        if (cfg.includeCaves)
+            cfg.warnings.push_back(
+                "固定挂机Y不在层范围±24内，部分层可能不计入刷怪球；可改用--optimize-player-y");
+        else
+            cfg.warnings.push_back("固定挂机Y不在层范围±24内，部分层可能不计入刷怪球");
+    }
 
     if (cfg.pureRiverCache != "auto" && cfg.pureRiverCache != "on" && cfg.pureRiverCache != "off")
 throw std::invalid_argument("pure-river-cache只能为auto、on或off");

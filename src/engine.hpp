@@ -116,7 +116,8 @@ struct Config {
      * 桌面协议/CLI 兼容而携带，不改变扫描。
      */
     int coarseY = -51;
-    // 自定义 Y 范围（C6）。includeCaves=false 时归一化为单层 Y=-63。
+    // 自定义 Y 范围（C6）。includeCaves=false 且 yMax<58 时归一化为单层 Y=-63；
+    // 地表窗口（yMax≥58）保留原范围，供地表河流农场使用。
     int yMin = -63;
     int yMax = -51;
     // 早退漏斗总开关（C1/C2）：大陆性与 weird 早退同开同关。
@@ -151,14 +152,15 @@ struct Config {
     int exactBudget = 0;
 };
 
-/** 统计层数：纯河流只算 Y=-63 一层。 */
+/** 统计层数。validate() 后：低 Y 纯河流为单层 -63；地表纯河流 / 溶洞为 yMin..yMax。 */
 inline int layersOf(const Config &cfg) {
-    return cfg.includeCaves ? cfg.yMax - cfg.yMin + 1 : 1;
+    const int span = cfg.yMax - cfg.yMin + 1;
+    return span > 0 ? span : 1;
 }
 
 /** 第 layer 层的世界 Y。 */
 inline int layerY(const Config &cfg, int layer) {
-    return cfg.includeCaves ? cfg.yMin + layer : -63;
+    return cfg.yMin + layer;
 }
 
 struct Hit {
