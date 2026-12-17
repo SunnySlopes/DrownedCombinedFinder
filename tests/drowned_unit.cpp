@@ -187,7 +187,7 @@ int main() {
 
         Config cfg;
         cfg.playerY = -63;  // 参考上限按旧的固定 -63 记录
-        check(versions().size() == 32,"版本列表");
+        check(versions().size() == 33,"版本列表");
         check(pureRiverUpperBound(cfg) == 49162,"游戏模式纯河流保守上限");
         cfg.includeCaves = true;
         check(pureRiverUpperBound(cfg) == 49211,"13层平均纯河流上限向上取整");

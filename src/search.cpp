@@ -129,9 +129,13 @@ bool versionAtLeast(const ParsedVersion &v, int major, int minor, int patch) {
 
 int cubiomesMcOf(const ParsedVersion &v) {
 
-// 26.x 是新编号体系（26.1 / 26.2 / 26.3），与 1.x 分开判断
+// 26.x 是新编号体系（26.1 / 26.2 / 26.3 / 26.4），与 1.x 分开判断。
+// 注意：MC_26_4 是枚举常量不是宏，不能用 #ifdef；用运行时 MC_NEWEST 判断头文件是否含 26.4。
+// 共享 cubiomes：MC_NEWEST == MC_26_4；river third_party：MC_NEWEST == MC_26_3。
 
     if (v.major >= 26) {
+
+        if (versionAtLeast(v, 26, 4, 0)) return MC_NEWEST > MC_26_3 ? MC_NEWEST : MC_26_3;
 
         if (versionAtLeast(v, 26, 3, 0)) return MC_26_3;
 
@@ -232,6 +236,8 @@ const std::vector<std::string> kVersions = {
     "26.2",
 
     "26.3",
+
+    "26.4",
 
 };
 
